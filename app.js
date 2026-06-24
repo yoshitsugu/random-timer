@@ -1,0 +1,343 @@
+const STORAGE_KEY = "random-timer-settings";
+const MAX_MESSAGE_LENGTH = 100;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const elements = {
+  toggle: document.querySelector("#notification-toggle"),
+  switchState: document.querySelector("#switch-state"),
+  dailyCount: document.querySelector("#daily-count"),
+  dailyCountError: document.querySelector("#daily-count-error"),
+  startTime: document.querySelector("#start-time"),
+  endTime: document.querySelector("#end-time"),
+  timeError: document.querySelector("#time-error"),
+  message: document.querySelector("#message"),
+  messageCount: document.querySelector("#message-count"),
+  messageError: document.querySelector("#message-error"),
+  status: document.querySelector("#status"),
+};
+
+const state = {
+  enabled: false,
+  timeoutIds: [],
+  rescheduleTimeoutId: null,
+};
+
+const defaultSettings = {
+  dailyCount: "6",
+  startTime: "09:00",
+  endTime: "18:00",
+  message: "歯の力を抜いて、顎と肩をゆるめる",
+};
+
+function loadSettings() {
+  try {
+    return { ...defaultSettings, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") };
+  } catch {
+    return { ...defaultSettings };
+  }
+}
+
+function saveSettings() {
+  const settings = {
+    dailyCount: elements.dailyCount.value,
+    startTime: elements.startTime.value,
+    endTime: elements.endTime.value,
+    message: elements.message.value,
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+}
+
+function countCharacters(text) {
+  return Array.from(text).length;
+}
+
+function trimToMaxCharacters(text) {
+  return Array.from(text).slice(0, MAX_MESSAGE_LENGTH).join("");
+}
+
+function timeToMinutes(value) {
+  const match = /^(\d{2}):(\d{2})$/.exec(value);
+  if (!match) return null;
+
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+
+  return hours * 60 + minutes;
+}
+
+function dateAtMinutes(baseDate, minutes) {
+  const date = new Date(baseDate);
+  date.setHours(0, minutes, 0, 0);
+  return date;
+}
+
+function formatTime(date) {
+  return new Intl.DateTimeFormat("ja-JP", {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function setStatus(message, isError = false) {
+  elements.status.textContent = message;
+  elements.status.classList.toggle("is-error", isError);
+}
+
+function setEnabled(enabled) {
+  state.enabled = enabled;
+  elements.toggle.setAttribute("aria-checked", String(enabled));
+  elements.switchState.textContent = enabled ? "オン" : "オフ";
+}
+
+function clearScheduledNotifications() {
+  state.timeoutIds.forEach((id) => clearTimeout(id));
+  state.timeoutIds = [];
+
+  if (state.rescheduleTimeoutId !== null) {
+    clearTimeout(state.rescheduleTimeoutId);
+    state.rescheduleTimeoutId = null;
+  }
+}
+
+function validateSettings() {
+  elements.dailyCountError.textContent = "";
+  elements.timeError.textContent = "";
+  elements.messageError.textContent = "";
+
+  const errors = [];
+  const dailyCount = Number(elements.dailyCount.value);
+  const startMinutes = timeToMinutes(elements.startTime.value);
+  const endMinutes = timeToMinutes(elements.endTime.value);
+  const messageLength = countCharacters(elements.message.value);
+
+  if (!Number.isInteger(dailyCount) || dailyCount < 1 || dailyCount > 20) {
+    const message = "1から20までの整数を入力してください。";
+    elements.dailyCountError.textContent = message;
+    errors.push(message);
+  }
+
+  if (startMinutes === null || endMinutes === null) {
+    const message = "開始時刻と終了時刻を入力してください。";
+    elements.timeError.textContent = message;
+    errors.push(message);
+  } else if (startMinutes >= endMinutes) {
+    const message = "開始時刻は終了時刻より前にしてください。深夜帯の指定には対応していません。";
+    elements.timeError.textContent = message;
+    errors.push(message);
+  }
+
+  if (messageLength < 1) {
+    const message = "通知内容を1文字以上入力してください。";
+    elements.messageError.textContent = message;
+    errors.push(message);
+  } else if (messageLength > MAX_MESSAGE_LENGTH) {
+    const message = "通知内容は100文字以内にしてください。";
+    elements.messageError.textContent = message;
+    errors.push(message);
+  }
+
+  return {
+    ok: errors.length === 0,
+    dailyCount,
+    startMinutes,
+    endMinutes,
+    message: elements.message.value,
+    firstError: errors[0] || "",
+  };
+}
+
+function getNotificationPermissionState() {
+  if (!("Notification" in window)) {
+    return "unsupported";
+  }
+
+  if (!window.isSecureContext) {
+    return "insecure";
+  }
+
+  return Notification.permission;
+}
+
+async function ensureNotificationPermission() {
+  const permission = getNotificationPermissionState();
+
+  if (permission === "unsupported") {
+    return { ok: false, message: "このブラウザは通知に対応していません。" };
+  }
+
+  if (permission === "insecure") {
+    return { ok: false, message: "通知を使うにはHTTPSまたはlocalhostで開いてください。" };
+  }
+
+  if (permission === "granted") {
+    return { ok: true };
+  }
+
+  if (permission === "denied") {
+    return { ok: false, message: "通知権限が拒否されています。ブラウザ設定を確認してください。" };
+  }
+
+  const requested = await Notification.requestPermission();
+  if (requested === "granted") {
+    return { ok: true };
+  }
+
+  return { ok: false, message: "通知権限が許可されませんでした。" };
+}
+
+function showReminder(message) {
+  if (getNotificationPermissionState() !== "granted") {
+    setStatus("通知権限がないため通知できませんでした。", true);
+    return;
+  }
+
+  new Notification("ランダム通知", {
+    body: message,
+    tag: "random-timer-reminder",
+    renotify: true,
+  });
+  setStatus(`通知しました: ${formatTime(new Date())}`);
+}
+
+function calculateWindow(validation, now) {
+  let start = dateAtMinutes(now, validation.startMinutes);
+  let end = dateAtMinutes(now, validation.endMinutes);
+
+  if (now >= end) {
+    start = new Date(start.getTime() + DAY_MS);
+    end = new Date(end.getTime() + DAY_MS);
+  }
+
+  return { start, end };
+}
+
+function calculateNotificationCount(validation, now, start, end) {
+  if (now <= start) {
+    return validation.dailyCount;
+  }
+
+  const totalWindowMs = end.getTime() - start.getTime();
+  const remainingMs = Math.max(0, end.getTime() - now.getTime());
+  const proratedCount = Math.ceil(validation.dailyCount * (remainingMs / totalWindowMs));
+  return Math.max(1, Math.min(validation.dailyCount, proratedCount));
+}
+
+function scheduleNextDay(validation, end) {
+  const delay = Math.max(0, end.getTime() - Date.now()) + 1000;
+  state.rescheduleTimeoutId = setTimeout(() => {
+    if (state.enabled) {
+      scheduleNotifications();
+    }
+  }, delay);
+}
+
+function scheduleNotifications() {
+  clearScheduledNotifications();
+
+  const validation = validateSettings();
+  if (!validation.ok) {
+    setEnabled(false);
+    setStatus(validation.firstError, true);
+    return;
+  }
+
+  const now = new Date();
+  const { start, end } = calculateWindow(validation, now);
+  const earliest = now < start ? start : now;
+  const count = calculateNotificationCount(validation, now, start, end);
+  const durationMs = end.getTime() - earliest.getTime();
+
+  if (durationMs <= 0) {
+    scheduleNextDay(validation, end);
+    setStatus("今日の通知可能時間は終了しました。次の通知可能時間を待っています。");
+    return;
+  }
+
+  const offsets = Array.from({ length: count }, () => Math.floor(Math.random() * durationMs)).sort(
+    (a, b) => a - b,
+  );
+
+  state.timeoutIds = offsets.map((offset) =>
+    setTimeout(() => showReminder(validation.message), earliest.getTime() - now.getTime() + offset),
+  );
+
+  scheduleNextDay(validation, end);
+
+  const firstNotificationAt = new Date(earliest.getTime() + offsets[0]);
+  setStatus(
+    `${count}件の通知を予約しました。次の通知予定は${formatTime(firstNotificationAt)}です。`,
+  );
+}
+
+async function enableNotifications() {
+  const validation = validateSettings();
+  if (!validation.ok) {
+    setEnabled(false);
+    setStatus(validation.firstError, true);
+    return;
+  }
+
+  const permission = await ensureNotificationPermission();
+  if (!permission.ok) {
+    setEnabled(false);
+    setStatus(permission.message, true);
+    return;
+  }
+
+  setEnabled(true);
+  scheduleNotifications();
+}
+
+function disableNotifications() {
+  clearScheduledNotifications();
+  setEnabled(false);
+  setStatus("オフです。未実行の通知予約を解除しました。");
+}
+
+function updateMessageCount() {
+  const currentValue = elements.message.value;
+  const trimmedValue = trimToMaxCharacters(currentValue);
+
+  if (trimmedValue !== currentValue) {
+    elements.message.value = trimmedValue;
+  }
+
+  elements.messageCount.textContent = `${countCharacters(elements.message.value)} / ${MAX_MESSAGE_LENGTH}`;
+}
+
+function handleSettingsInput() {
+  updateMessageCount();
+  saveSettings();
+
+  if (state.enabled) {
+    scheduleNotifications();
+  } else {
+    validateSettings();
+  }
+}
+
+function restoreSettings() {
+  const settings = loadSettings();
+  elements.dailyCount.value = settings.dailyCount;
+  elements.startTime.value = settings.startTime;
+  elements.endTime.value = settings.endTime;
+  elements.message.value = trimToMaxCharacters(settings.message);
+  updateMessageCount();
+  validateSettings();
+}
+
+elements.toggle.addEventListener("click", () => {
+  if (state.enabled) {
+    disableNotifications();
+  } else {
+    enableNotifications();
+  }
+});
+
+[elements.dailyCount, elements.startTime, elements.endTime, elements.message].forEach((element) => {
+  element.addEventListener("input", handleSettingsInput);
+  element.addEventListener("change", handleSettingsInput);
+});
+
+restoreSettings();

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Random Timer</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="app" aria-labelledby="app-title">
+      <h1 id="app-title" class="visually-hidden">ランダム通知</h1>
+
+      <form class="settings" novalidate>
+        <section class="setting setting-switch" aria-labelledby="notification-toggle-label">
+          <div>
+            <label id="notification-toggle-label" for="notification-toggle">通知のオン・オフ</label>
+          </div>
+          <button
+            class="switch"
+            type="button"
+            id="notification-toggle"
+            role="switch"
+            aria-checked="false"
+          >
+            <span class="switch-track" aria-hidden="true">
+              <span class="switch-thumb"></span>
+            </span>
+            <span id="switch-state">オフ</span>
+          </button>
+        </section>
+
+        <section class="setting">
+          <label for="daily-count">1日の目標通知回数</label>
+          <input
+            id="daily-count"
+            name="daily-count"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            max="20"
+            step="1"
+            value="5"
+            aria-describedby="daily-count-error"
+          >
+          <p id="daily-count-error" class="field-error" aria-live="polite"></p>
+        </section>
+
+        <section class="setting">
+          <label for="start-time">通知可能時間の開始時刻</label>
+          <input
+            id="start-time"
+            name="start-time"
+            type="time"
+            value="09:00"
+            aria-describedby="time-error"
+          >
+        </section>
+
+        <section class="setting">
+          <label for="end-time">通知可能時間の終了時刻</label>
+          <input
+            id="end-time"
+            name="end-time"
+            type="time"
+            value="18:00"
+            aria-describedby="time-error"
+          >
+          <p id="time-error" class="field-error" aria-live="polite"></p>
+        </section>
+
+        <section class="setting">
+          <div class="label-row">
+            <label for="message">通知内容</label>
+            <span id="message-count" class="counter">0 / 100</span>
+          </div>
+          <textarea
+            id="message"
+            name="message"
+            rows="4"
+            aria-describedby="message-count message-error"
+          >歯の力を抜いて、顎と肩をゆるめる</textarea>
+          <p id="message-error" class="field-error" aria-live="polite"></p>
+        </section>
+
+        <section class="setting status-wrap" aria-labelledby="status-label">
+          <h2 id="status-label">現在の状態またはエラーメッセージ</h2>
+          <p id="status" class="status" role="status" aria-live="polite">オフです</p>
+        </section>
+      </form>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
