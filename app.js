@@ -14,7 +14,6 @@ const elements = {
   message: document.querySelector("#message"),
   messageCount: document.querySelector("#message-count"),
   messageError: document.querySelector("#message-error"),
-  status: document.querySelector("#status"),
   scheduleEmpty: document.querySelector("#schedule-empty"),
   scheduleList: document.querySelector("#schedule-list"),
 };
@@ -81,11 +80,6 @@ function formatTime(date) {
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
-}
-
-function setStatus(message, isError = false) {
-  elements.status.textContent = message;
-  elements.status.classList.toggle("is-error", isError);
 }
 
 function createAudioContext() {
@@ -305,7 +299,6 @@ async function ensureNotificationPermission() {
 
 function showReminder(message) {
   if (getNotificationPermissionState() !== "granted") {
-    setStatus("通知権限がないため通知できませんでした。", true);
     return;
   }
 
@@ -315,7 +308,6 @@ function showReminder(message) {
     renotify: true,
   });
   playNotificationSound();
-  setStatus(`通知しました: ${formatTime(new Date())}`);
 }
 
 function calculateWindow(validation, now) {
@@ -374,7 +366,6 @@ function scheduleNotifications() {
   const validation = validateSettings();
   if (!validation.ok) {
     setEnabled(false);
-    setStatus(validation.firstError, true);
     return;
   }
 
@@ -386,7 +377,6 @@ function scheduleNotifications() {
 
   if (durationMs <= 0) {
     scheduleNextDay(validation, end);
-    setStatus("今日の通知可能時間は終了しました。次の通知可能時間を待っています。");
     return;
   }
 
@@ -400,17 +390,12 @@ function scheduleNotifications() {
 
   scheduleNextDay(validation, end);
 
-  const firstNotificationAt = scheduledTimes[0];
-  setStatus(
-    `${count}件の通知を予約しました。次の通知予定は${formatTime(firstNotificationAt)}です。`,
-  );
 }
 
 async function enableNotifications() {
   const validation = validateSettings();
   if (!validation.ok) {
     setEnabled(false);
-    setStatus(validation.firstError, true);
     return;
   }
 
@@ -419,7 +404,6 @@ async function enableNotifications() {
   const permission = await ensureNotificationPermission();
   if (!permission.ok) {
     setEnabled(false);
-    setStatus(permission.message, true);
     return;
   }
 
@@ -430,7 +414,6 @@ async function enableNotifications() {
 function disableNotifications() {
   clearScheduledNotifications();
   setEnabled(false);
-  setStatus("オフです。未実行の通知予約を解除しました。");
 }
 
 function updateMessageCount() {

@@ -59,8 +59,7 @@ textarea {
   gap: 18px;
 }
 
-label,
-#status-label {
+label {
   margin: 0;
   color: var(--text);
   font-size: 1rem;
@@ -68,7 +67,6 @@ label,
 }
 
 .field-error,
-.status,
 .schedule-empty {
   margin: 0;
 }
@@ -190,15 +188,6 @@ button:focus-visible {
   background: var(--panel-strong);
   content: "";
   transform: rotate(45deg);
-}
-
-.status {
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-
-.status.is-error {
-  color: var(--error);
 }
 
 .schedule {
