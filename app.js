@@ -143,11 +143,26 @@ function playNotificationSound() {
 function positionErrorPopover(popover, anchor) {
   const rect = anchor.getBoundingClientRect();
   const gap = 8;
-  const maxWidth = Math.min(rect.width, 544);
-
-  popover.style.left = `${rect.left}px`;
-  popover.style.top = `${rect.bottom + gap}px`;
+  const viewportPadding = 12;
+  const maxWidth = Math.min(544, window.innerWidth - viewportPadding * 2);
   popover.style.maxWidth = `${maxWidth}px`;
+
+  const popoverWidth = popover.offsetWidth;
+  const left = Math.min(
+    Math.max(rect.left, viewportPadding),
+    window.innerWidth - popoverWidth - viewportPadding,
+  );
+  const topSpace = rect.top - gap;
+  const top = topSpace >= popover.offsetHeight ? rect.top - popover.offsetHeight - gap : rect.bottom + gap;
+  const tailLeft = rect.left + rect.width / 2 - left;
+
+  popover.style.left = `${left}px`;
+  popover.style.top = `${top}px`;
+  popover.style.setProperty(
+    "--popover-tail-left",
+    `${Math.min(Math.max(tailLeft, 14), popoverWidth - 14)}px`,
+  );
+  popover.classList.toggle("is-below", top > rect.top);
 }
 
 function hideErrorPopover(popover) {
@@ -160,11 +175,12 @@ function hideErrorPopover(popover) {
 
 function showErrorPopover(popover, anchor, message) {
   popover.textContent = message;
-  positionErrorPopover(popover, anchor);
 
   if (!popover.matches(":popover-open")) {
     popover.showPopover();
   }
+
+  positionErrorPopover(popover, anchor);
 }
 
 function clearFieldErrors() {
