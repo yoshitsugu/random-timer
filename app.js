@@ -23,6 +23,7 @@ const state = {
   enabled: false,
   timeoutIds: [],
   rescheduleTimeoutId: null,
+  audioContext: null,
 };
 
 const defaultSettings = {
@@ -85,6 +86,64 @@ function formatTime(date) {
 function setStatus(message, isError = false) {
   elements.status.textContent = message;
   elements.status.classList.toggle("is-error", isError);
+}
+
+function createAudioContext() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) {
+    return null;
+  }
+
+  return new AudioContextClass();
+}
+
+async function prepareNotificationSound() {
+  if (state.audioContext === null) {
+    state.audioContext = createAudioContext();
+  }
+
+  if (state.audioContext?.state === "suspended") {
+    try {
+      await state.audioContext.resume();
+    } catch {
+      return false;
+    }
+  }
+
+  return state.audioContext !== null && state.audioContext.state === "running";
+}
+
+function playTone(frequency, startTime, duration) {
+  if (state.audioContext === null) {
+    return;
+  }
+
+  const oscillator = state.audioContext.createOscillator();
+  const gain = state.audioContext.createGain();
+
+  oscillator.type = "sine";
+  oscillator.frequency.value = frequency;
+
+  gain.gain.setValueAtTime(0, startTime);
+  gain.gain.linearRampToValueAtTime(0.12, startTime + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+  oscillator.connect(gain);
+  gain.connect(state.audioContext.destination);
+
+  oscillator.start(startTime);
+  oscillator.stop(startTime + duration);
+}
+
+function playNotificationSound() {
+  if (state.audioContext?.state !== "running") {
+    return;
+  }
+
+  const now = state.audioContext.currentTime;
+
+  playTone(660, now, 0.15);
+  playTone(880, now + 0.13, 0.25);
 }
 
 function positionErrorPopover(popover, anchor) {
@@ -255,6 +314,7 @@ function showReminder(message) {
     tag: "random-timer-reminder",
     renotify: true,
   });
+  playNotificationSound();
   setStatus(`通知しました: ${formatTime(new Date())}`);
 }
 
@@ -353,6 +413,8 @@ async function enableNotifications() {
     setStatus(validation.firstError, true);
     return;
   }
+
+  await prepareNotificationSound();
 
   const permission = await ensureNotificationPermission();
   if (!permission.ok) {
