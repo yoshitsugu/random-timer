@@ -166,9 +166,30 @@ button:focus-visible {
 }
 
 .field-error {
-  min-height: 1.5em;
-  color: var(--error);
+  position: fixed;
+  border: 1px solid var(--error);
+  border-radius: 6px;
+  background: var(--panel-strong);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.28);
+  color: var(--text);
   font-size: 0.92rem;
+  inset: unset;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  padding: 8px 10px;
+}
+
+.field-error::before {
+  position: absolute;
+  left: 14px;
+  top: -6px;
+  width: 10px;
+  height: 10px;
+  border-top: 1px solid var(--error);
+  border-left: 1px solid var(--error);
+  background: var(--panel-strong);
+  content: "";
+  transform: rotate(45deg);
 }
 
 .status {

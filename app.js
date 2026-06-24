@@ -87,6 +87,51 @@ function setStatus(message, isError = false) {
   elements.status.classList.toggle("is-error", isError);
 }
 
+function positionErrorPopover(popover, anchor) {
+  const rect = anchor.getBoundingClientRect();
+  const gap = 8;
+  const maxWidth = Math.min(rect.width, 544);
+
+  popover.style.left = `${rect.left}px`;
+  popover.style.top = `${rect.bottom + gap}px`;
+  popover.style.maxWidth = `${maxWidth}px`;
+}
+
+function hideErrorPopover(popover) {
+  popover.textContent = "";
+
+  if (popover.matches(":popover-open")) {
+    popover.hidePopover();
+  }
+}
+
+function showErrorPopover(popover, anchor, message) {
+  popover.textContent = message;
+  positionErrorPopover(popover, anchor);
+
+  if (!popover.matches(":popover-open")) {
+    popover.showPopover();
+  }
+}
+
+function clearFieldErrors() {
+  hideErrorPopover(elements.dailyCountError);
+  hideErrorPopover(elements.timeError);
+  hideErrorPopover(elements.messageError);
+}
+
+function updateOpenErrorPopovers() {
+  [
+    [elements.dailyCountError, elements.dailyCount],
+    [elements.timeError, elements.endTime],
+    [elements.messageError, elements.message],
+  ].forEach(([popover, anchor]) => {
+    if (popover.matches(":popover-open")) {
+      positionErrorPopover(popover, anchor);
+    }
+  });
+}
+
 function setScheduledTimes(times) {
   elements.scheduleList.replaceChildren();
   elements.scheduleEmpty.hidden = times.length > 0;
@@ -116,9 +161,7 @@ function clearScheduledNotifications() {
 }
 
 function validateSettings() {
-  elements.dailyCountError.textContent = "";
-  elements.timeError.textContent = "";
-  elements.messageError.textContent = "";
+  clearFieldErrors();
 
   const errors = [];
   const dailyCount = Number(elements.dailyCount.value);
@@ -128,27 +171,27 @@ function validateSettings() {
 
   if (!Number.isInteger(dailyCount) || dailyCount < 1 || dailyCount > 20) {
     const message = "1から20までの整数を入力してください。";
-    elements.dailyCountError.textContent = message;
+    showErrorPopover(elements.dailyCountError, elements.dailyCount, message);
     errors.push(message);
   }
 
   if (startMinutes === null || endMinutes === null) {
     const message = "開始時刻と終了時刻を入力してください。";
-    elements.timeError.textContent = message;
+    showErrorPopover(elements.timeError, elements.endTime, message);
     errors.push(message);
   } else if (startMinutes >= endMinutes) {
     const message = "開始時刻は終了時刻より前にしてください。深夜帯の指定には対応していません。";
-    elements.timeError.textContent = message;
+    showErrorPopover(elements.timeError, elements.endTime, message);
     errors.push(message);
   }
 
   if (messageLength < 1) {
     const message = "通知内容を1文字以上入力してください。";
-    elements.messageError.textContent = message;
+    showErrorPopover(elements.messageError, elements.message, message);
     errors.push(message);
   } else if (messageLength > MAX_MESSAGE_LENGTH) {
     const message = "通知内容は100文字以内にしてください。";
-    elements.messageError.textContent = message;
+    showErrorPopover(elements.messageError, elements.message, message);
     errors.push(message);
   }
 
@@ -372,5 +415,8 @@ elements.toggle.addEventListener("click", () => {
   element.addEventListener("input", handleSettingsInput);
   element.addEventListener("change", handleSettingsInput);
 });
+
+window.addEventListener("resize", updateOpenErrorPopovers);
+window.addEventListener("scroll", updateOpenErrorPopovers, true);
 
 restoreSettings();
