@@ -45,6 +45,26 @@ textarea {
   padding: clamp(24px, 7vw, 64px) clamp(18px, 5vw, 40px);
 }
 
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.app-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.app-header h1 {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
 .settings {
   display: grid;
 }
@@ -57,9 +77,10 @@ textarea {
 }
 
 .setting-switch {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 18px;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+  justify-content: start;
 }
 
 label {
@@ -206,10 +227,9 @@ button:focus-visible {
 .schedule {
   display: grid;
   gap: 8px;
-  padding: 16px 0 0;
-  border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 0.82rem;
+  min-width: 0;
 }
 
 .schedule h2 {
@@ -250,6 +270,7 @@ button:focus-visible {
   .setting-switch {
     grid-template-columns: 1fr;
     justify-items: start;
+    gap: 16px;
   }
 
   .switch {

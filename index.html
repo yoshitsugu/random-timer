@@ -9,25 +9,32 @@
   </head>
   <body>
     <main class="app" aria-labelledby="app-title">
-      <h1 id="app-title" class="visually-hidden">ランダム通知</h1>
+      <header class="app-header">
+        <img class="app-icon" src="favicon.svg" alt="" aria-hidden="true">
+        <h1 id="app-title">RandomTimer</h1>
+      </header>
 
       <form class="settings" novalidate>
-        <section class="setting setting-switch" aria-labelledby="notification-toggle-label">
-          <div>
-            <label id="notification-toggle-label" for="notification-toggle">通知のオン・オフ</label>
-          </div>
+        <section class="setting setting-switch">
           <button
             class="switch"
             type="button"
             id="notification-toggle"
             role="switch"
             aria-checked="false"
+            aria-label="通知のオン・オフ"
           >
             <span class="switch-track" aria-hidden="true">
               <span class="switch-thumb"></span>
             </span>
             <span id="switch-state">オフ</span>
           </button>
+
+          <section class="schedule" aria-labelledby="schedule-label">
+            <h2 id="schedule-label">通知時刻一覧</h2>
+            <p id="schedule-empty" class="schedule-empty">通知時刻はまだ予約されていません。</p>
+            <ul id="schedule-list" class="schedule-list" aria-live="polite"></ul>
+          </section>
         </section>
 
         <section class="setting">
@@ -83,11 +90,6 @@
           <p id="message-error" class="field-error" popover="manual" aria-live="polite"></p>
         </section>
 
-        <section class="schedule" aria-labelledby="schedule-label">
-          <h2 id="schedule-label">通知時刻一覧</h2>
-          <p id="schedule-empty" class="schedule-empty">通知時刻はまだ予約されていません。</p>
-          <ul id="schedule-list" class="schedule-list" aria-live="polite"></ul>
-        </section>
       </form>
     </main>
 
