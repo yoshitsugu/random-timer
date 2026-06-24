@@ -1,6 +1,7 @@
 const STORAGE_KEY = "random-timer-settings";
 const MAX_MESSAGE_LENGTH = 100;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const MIN_NOTIFICATION_GAP_MS = 10 * 60 * 1000;
 
 const elements = {
   toggle: document.querySelector("#notification-toggle"),
@@ -14,6 +15,8 @@ const elements = {
   messageCount: document.querySelector("#message-count"),
   messageError: document.querySelector("#message-error"),
   status: document.querySelector("#status"),
+  scheduleEmpty: document.querySelector("#schedule-empty"),
+  scheduleList: document.querySelector("#schedule-list"),
 };
 
 const state = {
@@ -84,6 +87,17 @@ function setStatus(message, isError = false) {
   elements.status.classList.toggle("is-error", isError);
 }
 
+function setScheduledTimes(times) {
+  elements.scheduleList.replaceChildren();
+  elements.scheduleEmpty.hidden = times.length > 0;
+
+  times.forEach((time) => {
+    const item = document.createElement("li");
+    item.textContent = formatTime(time);
+    elements.scheduleList.append(item);
+  });
+}
+
 function setEnabled(enabled) {
   state.enabled = enabled;
   elements.toggle.setAttribute("aria-checked", String(enabled));
@@ -93,6 +107,7 @@ function setEnabled(enabled) {
 function clearScheduledNotifications() {
   state.timeoutIds.forEach((id) => clearTimeout(id));
   state.timeoutIds = [];
+  setScheduledTimes([]);
 
   if (state.rescheduleTimeoutId !== null) {
     clearTimeout(state.rescheduleTimeoutId);
@@ -223,6 +238,24 @@ function calculateNotificationCount(validation, now, start, end) {
   return Math.max(1, Math.min(validation.dailyCount, proratedCount));
 }
 
+function createRandomOffsets(count, durationMs) {
+  return Array.from({ length: count }, () => Math.floor(Math.random() * durationMs)).sort(
+    (a, b) => a - b,
+  );
+}
+
+function createNotificationOffsets(count, durationMs) {
+  const requiredGapMs = (count - 1) * MIN_NOTIFICATION_GAP_MS;
+  if (durationMs < requiredGapMs) {
+    return createRandomOffsets(count, durationMs);
+  }
+
+  const flexibleDurationMs = durationMs - requiredGapMs;
+  return createRandomOffsets(count, flexibleDurationMs).map(
+    (offset, index) => offset + index * MIN_NOTIFICATION_GAP_MS,
+  );
+}
+
 function scheduleNextDay(validation, end) {
   const delay = Math.max(0, end.getTime() - Date.now()) + 1000;
   state.rescheduleTimeoutId = setTimeout(() => {
@@ -254,17 +287,17 @@ function scheduleNotifications() {
     return;
   }
 
-  const offsets = Array.from({ length: count }, () => Math.floor(Math.random() * durationMs)).sort(
-    (a, b) => a - b,
-  );
+  const offsets = createNotificationOffsets(count, durationMs);
+  const scheduledTimes = offsets.map((offset) => new Date(earliest.getTime() + offset));
 
-  state.timeoutIds = offsets.map((offset) =>
-    setTimeout(() => showReminder(validation.message), earliest.getTime() - now.getTime() + offset),
+  state.timeoutIds = scheduledTimes.map((time) =>
+    setTimeout(() => showReminder(validation.message), time.getTime() - now.getTime()),
   );
+  setScheduledTimes(scheduledTimes);
 
   scheduleNextDay(validation, end);
 
-  const firstNotificationAt = new Date(earliest.getTime() + offsets[0]);
+  const firstNotificationAt = scheduledTimes[0];
   setStatus(
     `${count}件の通知を予約しました。次の通知予定は${formatTime(firstNotificationAt)}です。`,
   );
