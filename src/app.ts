@@ -1,47 +1,113 @@
+import {
+  HARD_MIN_NOTIFICATION_GAP_MS,
+  createNotificationOffsets,
+  getMaxNotificationCount,
+} from "./scheduler";
+
 const STORAGE_KEY = "random-timer-settings";
 const MAX_MESSAGE_LENGTH = 100;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const HARD_MIN_NOTIFICATION_GAP_MS = 3 * 60 * 1000;
-const PREFERRED_NOTIFICATION_GAP_MS = 10 * 60 * 1000;
 
-const elements = {
-  toggle: document.querySelector("#notification-toggle"),
-  switchState: document.querySelector("#switch-state"),
-  dailyCount: document.querySelector("#daily-count"),
-  dailyCountError: document.querySelector("#daily-count-error"),
-  startTime: document.querySelector("#start-time"),
-  endTime: document.querySelector("#end-time"),
-  timeError: document.querySelector("#time-error"),
-  message: document.querySelector("#message"),
-  messageCount: document.querySelector("#message-count"),
-  messageError: document.querySelector("#message-error"),
-  scheduleEmpty: document.querySelector("#schedule-empty"),
-  scheduleList: document.querySelector("#schedule-list"),
+type Settings = {
+  dailyCount: string;
+  startTime: string;
+  endTime: string;
+  message: string;
 };
 
-const state = {
+type ValidationResult =
+  | {
+      ok: true;
+      dailyCount: number;
+      startMinutes: number;
+      endMinutes: number;
+      message: string;
+      firstError: "";
+    }
+  | {
+      ok: false;
+      dailyCount: number;
+      startMinutes: number | null;
+      endMinutes: number | null;
+      message: string;
+      firstError: string;
+    };
+
+type ValidSettings = Extract<ValidationResult, { ok: true }>;
+
+type InvalidSettings = Extract<ValidationResult, { ok: false }>;
+
+type ValidationDraft = {
+  dailyCount: number;
+  startMinutes: number | null;
+  endMinutes: number | null;
+  message: string;
+  firstError: string;
+};
+
+type AppState = {
+  enabled: boolean;
+  timeoutIds: ReturnType<typeof setTimeout>[];
+  rescheduleTimeoutId: ReturnType<typeof setTimeout> | null;
+  audioContext: AudioContext | null;
+};
+
+type AudioWindow = Window &
+  typeof globalThis & {
+    webkitAudioContext?: typeof AudioContext;
+  };
+
+type ReminderNotificationOptions = NotificationOptions & {
+  renotify: boolean;
+};
+
+function queryElement<T extends Element>(selector: string, constructor: { new (): T }): T {
+  const element = document.querySelector(selector);
+  if (!(element instanceof constructor)) {
+    throw new Error(`Missing element: ${selector}`);
+  }
+
+  return element;
+}
+
+const elements = {
+  toggle: queryElement("#notification-toggle", HTMLButtonElement),
+  switchState: queryElement("#switch-state", HTMLSpanElement),
+  dailyCount: queryElement("#daily-count", HTMLInputElement),
+  dailyCountError: queryElement("#daily-count-error", HTMLParagraphElement),
+  startTime: queryElement("#start-time", HTMLInputElement),
+  endTime: queryElement("#end-time", HTMLInputElement),
+  timeError: queryElement("#time-error", HTMLParagraphElement),
+  message: queryElement("#message", HTMLTextAreaElement),
+  messageCount: queryElement("#message-count", HTMLSpanElement),
+  messageError: queryElement("#message-error", HTMLParagraphElement),
+  scheduleEmpty: queryElement("#schedule-empty", HTMLParagraphElement),
+  scheduleList: queryElement("#schedule-list", HTMLUListElement),
+};
+
+const state: AppState = {
   enabled: false,
   timeoutIds: [],
   rescheduleTimeoutId: null,
   audioContext: null,
 };
 
-const defaultSettings = {
+const defaultSettings: Settings = {
   dailyCount: "6",
   startTime: "09:00",
   endTime: "18:00",
   message: "歯の力を抜いて、顎と肩をゆるめる",
 };
 
-function loadSettings() {
+function loadSettings(): Settings {
   try {
-    return { ...defaultSettings, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") };
+    return { ...defaultSettings, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") } as Settings;
   } catch {
     return { ...defaultSettings };
   }
 }
 
-function saveSettings() {
+function saveSettings(): void {
   const settings = {
     dailyCount: elements.dailyCount.value,
     startTime: elements.startTime.value,
@@ -51,15 +117,15 @@ function saveSettings() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
 }
 
-function countCharacters(text) {
+function countCharacters(text: string): number {
   return Array.from(text).length;
 }
 
-function trimToMaxCharacters(text) {
+function trimToMaxCharacters(text: string): string {
   return Array.from(text).slice(0, MAX_MESSAGE_LENGTH).join("");
 }
 
-function timeToMinutes(value) {
+function timeToMinutes(value: string): number | null {
   const match = /^(\d{2}):(\d{2})$/.exec(value);
   if (!match) return null;
 
@@ -70,21 +136,21 @@ function timeToMinutes(value) {
   return hours * 60 + minutes;
 }
 
-function dateAtMinutes(baseDate, minutes) {
+function dateAtMinutes(baseDate: Date, minutes: number): Date {
   const date = new Date(baseDate);
   date.setHours(0, minutes, 0, 0);
   return date;
 }
 
-function formatTime(date) {
+function formatTime(date: Date): string {
   return new Intl.DateTimeFormat("ja-JP", {
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
 }
 
-function createAudioContext() {
-  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+function createAudioContext(): AudioContext | null {
+  const AudioContextClass = window.AudioContext || (window as AudioWindow).webkitAudioContext;
   if (!AudioContextClass) {
     return null;
   }
@@ -92,7 +158,7 @@ function createAudioContext() {
   return new AudioContextClass();
 }
 
-async function prepareNotificationSound() {
+async function prepareNotificationSound(): Promise<boolean> {
   if (state.audioContext === null) {
     state.audioContext = createAudioContext();
   }
@@ -108,7 +174,7 @@ async function prepareNotificationSound() {
   return state.audioContext !== null && state.audioContext.state === "running";
 }
 
-function playTone(frequency, startTime, duration) {
+function playTone(frequency: number, startTime: number, duration: number): void {
   if (state.audioContext === null) {
     return;
   }
@@ -130,7 +196,7 @@ function playTone(frequency, startTime, duration) {
   oscillator.stop(startTime + duration);
 }
 
-function playNotificationSound() {
+function playNotificationSound(): void {
   if (state.audioContext?.state !== "running") {
     return;
   }
@@ -141,7 +207,7 @@ function playNotificationSound() {
   playTone(880, now + 0.13, 0.25);
 }
 
-function positionErrorPopover(popover, anchor) {
+function positionErrorPopover(popover: HTMLElement, anchor: HTMLElement): void {
   const rect = anchor.getBoundingClientRect();
   const gap = 8;
   const viewportPadding = 12;
@@ -166,7 +232,7 @@ function positionErrorPopover(popover, anchor) {
   popover.classList.toggle("is-below", top > rect.top);
 }
 
-function hideErrorPopover(popover) {
+function hideErrorPopover(popover: HTMLElement): void {
   popover.textContent = "";
 
   if (popover.matches(":popover-open")) {
@@ -174,7 +240,7 @@ function hideErrorPopover(popover) {
   }
 }
 
-function showErrorPopover(popover, anchor, message) {
+function showErrorPopover(popover: HTMLElement, anchor: HTMLElement, message: string): void {
   popover.textContent = message;
 
   if (!popover.matches(":popover-open")) {
@@ -184,13 +250,13 @@ function showErrorPopover(popover, anchor, message) {
   positionErrorPopover(popover, anchor);
 }
 
-function clearFieldErrors() {
+function clearFieldErrors(): void {
   hideErrorPopover(elements.dailyCountError);
   hideErrorPopover(elements.timeError);
   hideErrorPopover(elements.messageError);
 }
 
-function updateOpenErrorPopovers() {
+function updateOpenErrorPopovers(): void {
   [
     [elements.dailyCountError, elements.dailyCount],
     [elements.timeError, elements.endTime],
@@ -202,7 +268,7 @@ function updateOpenErrorPopovers() {
   });
 }
 
-function setScheduledTimes(times) {
+function setScheduledTimes(times: Date[]): void {
   elements.scheduleList.replaceChildren();
   elements.scheduleEmpty.hidden = times.length > 0;
 
@@ -213,13 +279,13 @@ function setScheduledTimes(times) {
   });
 }
 
-function setEnabled(enabled) {
+function setEnabled(enabled: boolean): void {
   state.enabled = enabled;
   elements.toggle.setAttribute("aria-checked", String(enabled));
   elements.switchState.textContent = enabled ? "オン" : "オフ";
 }
 
-function clearScheduledNotifications() {
+function clearScheduledNotifications(): void {
   state.timeoutIds.forEach((id) => clearTimeout(id));
   state.timeoutIds = [];
   setScheduledTimes([]);
@@ -230,7 +296,7 @@ function clearScheduledNotifications() {
   }
 }
 
-function validateSettings() {
+function validateSettings(): ValidationResult {
   clearFieldErrors();
 
   const errors = [];
@@ -275,17 +341,31 @@ function validateSettings() {
     errors.push(message);
   }
 
-  return {
-    ok: errors.length === 0,
+  const result: ValidationDraft = {
     dailyCount,
     startMinutes,
     endMinutes,
     message: elements.message.value,
     firstError: errors[0] || "",
   };
+
+  if (errors.length === 0 && startMinutes !== null && endMinutes !== null) {
+    return {
+      ...result,
+      ok: true,
+      startMinutes,
+      endMinutes,
+      firstError: "",
+    };
+  }
+
+  return {
+    ...result,
+    ok: false,
+  } as InvalidSettings;
 }
 
-function getNotificationPermissionState() {
+function getNotificationPermissionState(): NotificationPermission | "unsupported" | "insecure" {
   if (!("Notification" in window)) {
     return "unsupported";
   }
@@ -297,7 +377,7 @@ function getNotificationPermissionState() {
   return Notification.permission;
 }
 
-async function ensureNotificationPermission() {
+async function ensureNotificationPermission(): Promise<{ ok: true } | { ok: false; message: string }> {
   const permission = getNotificationPermissionState();
 
   if (permission === "unsupported") {
@@ -324,20 +404,22 @@ async function ensureNotificationPermission() {
   return { ok: false, message: "通知権限が許可されませんでした。" };
 }
 
-function showReminder(message) {
+function showReminder(message: string): void {
   if (getNotificationPermissionState() !== "granted") {
     return;
   }
 
-  new Notification("ランダム通知", {
+  const options: ReminderNotificationOptions = {
     body: message,
     tag: "random-timer-reminder",
     renotify: true,
-  });
+  };
+
+  new Notification("ランダム通知", options);
   playNotificationSound();
 }
 
-function calculateWindow(validation, now) {
+function calculateWindow(validation: ValidSettings, now: Date): { start: Date; end: Date } {
   let start = dateAtMinutes(now, validation.startMinutes);
   let end = dateAtMinutes(now, validation.endMinutes);
 
@@ -349,7 +431,12 @@ function calculateWindow(validation, now) {
   return { start, end };
 }
 
-function calculateNotificationCount(validation, now, start, end) {
+function calculateNotificationCount(
+  validation: ValidSettings,
+  now: Date,
+  start: Date,
+  end: Date,
+): number {
   const remainingMs = Math.max(0, end.getTime() - now.getTime());
   const maxCount = getMaxNotificationCount(remainingMs, HARD_MIN_NOTIFICATION_GAP_MS);
 
@@ -362,36 +449,7 @@ function calculateNotificationCount(validation, now, start, end) {
   return Math.max(1, Math.min(validation.dailyCount, proratedCount, maxCount));
 }
 
-function createRandomOffsets(count, durationMs) {
-  return Array.from({ length: count }, () => Math.floor(Math.random() * durationMs)).sort(
-    (a, b) => a - b,
-  );
-}
-
-function getMaxNotificationCount(durationMs, gapMs) {
-  return Math.floor(durationMs / gapMs) + 1;
-}
-
-function createSpacedOffsets(count, durationMs, gapMs) {
-  const flexibleDurationMs = durationMs - (count - 1) * gapMs;
-  return createRandomOffsets(count, flexibleDurationMs).map(
-    (offset, index) => offset + index * gapMs,
-  );
-}
-
-function createNotificationOffsets(count, durationMs) {
-  if (durationMs >= (count - 1) * PREFERRED_NOTIFICATION_GAP_MS) {
-    return createSpacedOffsets(count, durationMs, PREFERRED_NOTIFICATION_GAP_MS);
-  }
-
-  if (durationMs >= (count - 1) * HARD_MIN_NOTIFICATION_GAP_MS) {
-    return createSpacedOffsets(count, durationMs, HARD_MIN_NOTIFICATION_GAP_MS);
-  }
-
-  return [];
-}
-
-function scheduleNextDay(validation, end) {
+function scheduleNextDay(validation: ValidSettings, end: Date): void {
   const delay = Math.max(0, end.getTime() - Date.now()) + 1000;
   state.rescheduleTimeoutId = setTimeout(() => {
     if (state.enabled) {
@@ -400,7 +458,7 @@ function scheduleNextDay(validation, end) {
   }, delay);
 }
 
-function scheduleNotifications() {
+function scheduleNotifications(): void {
   clearScheduledNotifications();
 
   const validation = validateSettings();
@@ -432,7 +490,7 @@ function scheduleNotifications() {
 
 }
 
-async function enableNotifications() {
+async function enableNotifications(): Promise<void> {
   const validation = validateSettings();
   if (!validation.ok) {
     setEnabled(false);
@@ -451,12 +509,12 @@ async function enableNotifications() {
   scheduleNotifications();
 }
 
-function disableNotifications() {
+function disableNotifications(): void {
   clearScheduledNotifications();
   setEnabled(false);
 }
 
-function updateMessageCount() {
+function updateMessageCount(): void {
   const currentValue = elements.message.value;
   const trimmedValue = trimToMaxCharacters(currentValue);
 
@@ -467,7 +525,7 @@ function updateMessageCount() {
   elements.messageCount.textContent = `${countCharacters(elements.message.value)} / ${MAX_MESSAGE_LENGTH}`;
 }
 
-function handleSettingsInput() {
+function handleSettingsInput(): void {
   updateMessageCount();
   saveSettings();
 
@@ -478,7 +536,7 @@ function handleSettingsInput() {
   }
 }
 
-function restoreSettings() {
+function restoreSettings(): void {
   const settings = loadSettings();
   elements.dailyCount.value = settings.dailyCount;
   elements.startTime.value = settings.startTime;
