@@ -1,7 +1,8 @@
 const STORAGE_KEY = "random-timer-settings";
 const MAX_MESSAGE_LENGTH = 100;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const MIN_NOTIFICATION_GAP_MS = 10 * 60 * 1000;
+const HARD_MIN_NOTIFICATION_GAP_MS = 3 * 60 * 1000;
+const PREFERRED_NOTIFICATION_GAP_MS = 10 * 60 * 1000;
 
 const elements = {
   toggle: document.querySelector("#notification-toggle"),
@@ -234,11 +235,12 @@ function validateSettings() {
 
   const errors = [];
   const dailyCount = Number(elements.dailyCount.value);
+  const isValidDailyCount = Number.isInteger(dailyCount) && dailyCount >= 1 && dailyCount <= 20;
   const startMinutes = timeToMinutes(elements.startTime.value);
   const endMinutes = timeToMinutes(elements.endTime.value);
   const messageLength = countCharacters(elements.message.value);
 
-  if (!Number.isInteger(dailyCount) || dailyCount < 1 || dailyCount > 20) {
+  if (!isValidDailyCount) {
     const message = "1から20までの整数を入力してください。";
     showErrorPopover(elements.dailyCountError, elements.dailyCount, message);
     errors.push(message);
@@ -252,6 +254,15 @@ function validateSettings() {
     const message = "開始時刻は終了時刻より前にしてください。深夜帯の指定には対応していません。";
     showErrorPopover(elements.timeError, elements.endTime, message);
     errors.push(message);
+  } else if (isValidDailyCount) {
+    const windowMs = (endMinutes - startMinutes) * 60 * 1000;
+    const maxCount = getMaxNotificationCount(windowMs, HARD_MIN_NOTIFICATION_GAP_MS);
+
+    if (dailyCount > maxCount) {
+      const message = `この時間帯では3分以上の間隔を保てません。${maxCount}回以下にしてください。`;
+      showErrorPopover(elements.dailyCountError, elements.dailyCount, message);
+      errors.push(message);
+    }
   }
 
   if (messageLength < 1) {
@@ -339,14 +350,16 @@ function calculateWindow(validation, now) {
 }
 
 function calculateNotificationCount(validation, now, start, end) {
+  const remainingMs = Math.max(0, end.getTime() - now.getTime());
+  const maxCount = getMaxNotificationCount(remainingMs, HARD_MIN_NOTIFICATION_GAP_MS);
+
   if (now <= start) {
-    return validation.dailyCount;
+    return Math.min(validation.dailyCount, maxCount);
   }
 
   const totalWindowMs = end.getTime() - start.getTime();
-  const remainingMs = Math.max(0, end.getTime() - now.getTime());
   const proratedCount = Math.ceil(validation.dailyCount * (remainingMs / totalWindowMs));
-  return Math.max(1, Math.min(validation.dailyCount, proratedCount));
+  return Math.max(1, Math.min(validation.dailyCount, proratedCount, maxCount));
 }
 
 function createRandomOffsets(count, durationMs) {
@@ -355,16 +368,27 @@ function createRandomOffsets(count, durationMs) {
   );
 }
 
+function getMaxNotificationCount(durationMs, gapMs) {
+  return Math.floor(durationMs / gapMs) + 1;
+}
+
+function createSpacedOffsets(count, durationMs, gapMs) {
+  const flexibleDurationMs = durationMs - (count - 1) * gapMs;
+  return createRandomOffsets(count, flexibleDurationMs).map(
+    (offset, index) => offset + index * gapMs,
+  );
+}
+
 function createNotificationOffsets(count, durationMs) {
-  const requiredGapMs = (count - 1) * MIN_NOTIFICATION_GAP_MS;
-  if (durationMs < requiredGapMs) {
-    return createRandomOffsets(count, durationMs);
+  if (durationMs >= (count - 1) * PREFERRED_NOTIFICATION_GAP_MS) {
+    return createSpacedOffsets(count, durationMs, PREFERRED_NOTIFICATION_GAP_MS);
   }
 
-  const flexibleDurationMs = durationMs - requiredGapMs;
-  return createRandomOffsets(count, flexibleDurationMs).map(
-    (offset, index) => offset + index * MIN_NOTIFICATION_GAP_MS,
-  );
+  if (durationMs >= (count - 1) * HARD_MIN_NOTIFICATION_GAP_MS) {
+    return createSpacedOffsets(count, durationMs, HARD_MIN_NOTIFICATION_GAP_MS);
+  }
+
+  return [];
 }
 
 function scheduleNextDay(validation, end) {
