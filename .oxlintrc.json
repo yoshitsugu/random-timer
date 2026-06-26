@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "options": {
+    "denyWarnings": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "categories": {
+    "suspicious": "warn"
+  },
+  "rules": {
+    "no-new": "off",
+    "unicorn/no-array-sort": "off"
+  },
+  "env": {
+    "browser": true,
+    "es2022": true
+  },
+  "ignorePatterns": ["dist/**", "node_modules/**", "coverage/**"],
+  "overrides": [
+    {
+      "files": ["vite.config.ts"],
+      "env": {
+        "node": true
+      }
+    },
+    {
+      "files": ["test/**/*.ts", "**/*.test.ts"],
+      "plugins": ["vitest"],
+      "env": {
+        "node": true,
+        "vitest": true
+      }
+    }
+  ]
+}

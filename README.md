@@ -30,6 +30,12 @@ Run tests:
 npm test
 ```
 
+Run the quality gate:
+
+```sh
+npm run check
+```
+
 Build for production:
 
 ```sh
