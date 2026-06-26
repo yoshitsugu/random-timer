@@ -96,7 +96,7 @@ const defaultSettings: Settings = {
   dailyCount: "6",
   startTime: "09:00",
   endTime: "18:00",
-  message: "Relax your jaw and shoulders.",
+  message: "Take a short break.",
 };
 
 function loadSettings(): Settings {
