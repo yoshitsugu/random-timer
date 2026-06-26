@@ -1,0 +1,41 @@
+# Random Timer
+
+A customizable web timer that sends random daily reminders within your chosen time window.
+
+## Features
+
+- Schedule a target number of daily notifications.
+- Choose the start and end time for the notification window.
+- Customize the notification message.
+- Preview the scheduled notification times for the day.
+- Save settings in the browser with `localStorage`.
+
+## Development
+
+Install dependencies:
+
+```sh
+npm install
+```
+
+Run the development server:
+
+```sh
+npm run dev
+```
+
+Run tests:
+
+```sh
+npm test
+```
+
+Build for production:
+
+```sh
+npm run build
+```
+
+## License
+
+MIT
