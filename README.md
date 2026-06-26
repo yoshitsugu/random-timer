@@ -2,6 +2,10 @@
 
 A customizable web timer that sends random daily reminders within your chosen time window.
 
+## Usage
+
+Use Random Timer at <https://random-timer.yoshitsugu-net.workers.dev/> or run it locally with the development commands below.
+
 ## Features
 
 - Schedule a target number of daily notifications.
