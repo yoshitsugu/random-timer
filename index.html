@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -22,23 +22,23 @@
             id="notification-toggle"
             role="switch"
             aria-checked="false"
-            aria-label="通知のオン・オフ"
+            aria-label="Turn notifications on or off"
           >
             <span class="switch-track" aria-hidden="true">
               <span class="switch-thumb"></span>
             </span>
-            <span id="switch-state">オフ</span>
+            <span id="switch-state">Off</span>
           </button>
 
           <section class="schedule" aria-labelledby="schedule-label">
-            <h2 id="schedule-label">通知時刻一覧</h2>
-            <p id="schedule-empty" class="schedule-empty">通知時刻はまだ予約されていません。</p>
+            <h2 id="schedule-label">Alert times</h2>
+            <p id="schedule-empty" class="schedule-empty">No alerts are set yet.</p>
             <ul id="schedule-list" class="schedule-list" aria-live="polite"></ul>
           </section>
         </section>
 
         <section class="setting">
-          <label for="daily-count">1日の目標通知回数</label>
+          <label for="daily-count">Alerts per day</label>
           <input
             id="daily-count"
             name="daily-count"
@@ -54,7 +54,7 @@
         </section>
 
         <section class="setting">
-          <label for="start-time">通知可能時間の開始時刻</label>
+          <label for="start-time">Start time</label>
           <input
             id="start-time"
             name="start-time"
@@ -65,7 +65,7 @@
         </section>
 
         <section class="setting">
-          <label for="end-time">通知可能時間の終了時刻</label>
+          <label for="end-time">End time</label>
           <input
             id="end-time"
             name="end-time"
@@ -78,7 +78,7 @@
 
         <section class="setting">
           <div class="label-row">
-            <label for="message">通知内容</label>
+            <label for="message">Alert message</label>
             <span id="message-count" class="counter">0 / 100</span>
           </div>
           <textarea
@@ -86,7 +86,7 @@
             name="message"
             rows="4"
             aria-describedby="message-count message-error"
-          >歯の力を抜いて、顎と肩をゆるめる</textarea>
+          >Relax your jaw and shoulders.</textarea>
           <p id="message-error" class="field-error" popover="manual" aria-live="polite"></p>
         </section>
 

@@ -96,7 +96,7 @@ const defaultSettings: Settings = {
   dailyCount: "6",
   startTime: "09:00",
   endTime: "18:00",
-  message: "歯の力を抜いて、顎と肩をゆるめる",
+  message: "Relax your jaw and shoulders.",
 };
 
 function loadSettings(): Settings {
@@ -282,7 +282,7 @@ function setScheduledTimes(times: Date[]): void {
 function setEnabled(enabled: boolean): void {
   state.enabled = enabled;
   elements.toggle.setAttribute("aria-checked", String(enabled));
-  elements.switchState.textContent = enabled ? "オン" : "オフ";
+  elements.switchState.textContent = enabled ? "On" : "Off";
 }
 
 function clearScheduledNotifications(): void {
@@ -307,17 +307,17 @@ function validateSettings(): ValidationResult {
   const messageLength = countCharacters(elements.message.value);
 
   if (!isValidDailyCount) {
-    const message = "1から20までの整数を入力してください。";
+    const message = "Enter a whole number from 1 to 20.";
     showErrorPopover(elements.dailyCountError, elements.dailyCount, message);
     errors.push(message);
   }
 
   if (startMinutes === null || endMinutes === null) {
-    const message = "開始時刻と終了時刻を入力してください。";
+    const message = "Enter both start and end times.";
     showErrorPopover(elements.timeError, elements.endTime, message);
     errors.push(message);
   } else if (startMinutes >= endMinutes) {
-    const message = "開始時刻は終了時刻より前にしてください。深夜帯の指定には対応していません。";
+    const message = "Start time must be before end time. Overnight times are not supported.";
     showErrorPopover(elements.timeError, elements.endTime, message);
     errors.push(message);
   } else if (isValidDailyCount) {
@@ -325,18 +325,18 @@ function validateSettings(): ValidationResult {
     const maxCount = getMaxNotificationCount(windowMs, HARD_MIN_NOTIFICATION_GAP_MS);
 
     if (dailyCount > maxCount) {
-      const message = `この時間帯では3分以上の間隔を保てません。${maxCount}回以下にしてください。`;
+      const message = `Use ${maxCount} alerts or less to keep 3 minutes between alerts.`;
       showErrorPopover(elements.dailyCountError, elements.dailyCount, message);
       errors.push(message);
     }
   }
 
   if (messageLength < 1) {
-    const message = "通知内容を1文字以上入力してください。";
+    const message = "Enter at least 1 character.";
     showErrorPopover(elements.messageError, elements.message, message);
     errors.push(message);
   } else if (messageLength > MAX_MESSAGE_LENGTH) {
-    const message = "通知内容は100文字以内にしてください。";
+    const message = "Use 100 characters or less.";
     showErrorPopover(elements.messageError, elements.message, message);
     errors.push(message);
   }
@@ -381,11 +381,11 @@ async function ensureNotificationPermission(): Promise<{ ok: true } | { ok: fals
   const permission = getNotificationPermissionState();
 
   if (permission === "unsupported") {
-    return { ok: false, message: "このブラウザは通知に対応していません。" };
+    return { ok: false, message: "This browser does not support notifications." };
   }
 
   if (permission === "insecure") {
-    return { ok: false, message: "通知を使うにはHTTPSまたはlocalhostで開いてください。" };
+    return { ok: false, message: "Use HTTPS or localhost to use notifications." };
   }
 
   if (permission === "granted") {
@@ -393,7 +393,7 @@ async function ensureNotificationPermission(): Promise<{ ok: true } | { ok: fals
   }
 
   if (permission === "denied") {
-    return { ok: false, message: "通知権限が拒否されています。ブラウザ設定を確認してください。" };
+    return { ok: false, message: "Notifications are blocked. Check your browser settings." };
   }
 
   const requested = await Notification.requestPermission();
@@ -401,7 +401,7 @@ async function ensureNotificationPermission(): Promise<{ ok: true } | { ok: fals
     return { ok: true };
   }
 
-  return { ok: false, message: "通知権限が許可されませんでした。" };
+  return { ok: false, message: "Notifications were not allowed." };
 }
 
 function showReminder(message: string): void {
@@ -415,7 +415,7 @@ function showReminder(message: string): void {
     renotify: true,
   };
 
-  new Notification("ランダム通知", options);
+  new Notification("Random alert", options);
   playNotificationSound();
 }
 
