@@ -78,6 +78,21 @@
 
         <section class="setting">
           <div class="label-row">
+            <label for="title">Alert title</label>
+            <span id="title-count" class="counter">0 / 100</span>
+          </div>
+          <input
+            id="title"
+            name="title"
+            type="text"
+            value="Random alert"
+            aria-describedby="title-count title-error"
+          >
+          <p id="title-error" class="field-error" popover="manual" aria-live="polite"></p>
+        </section>
+
+        <section class="setting">
+          <div class="label-row">
             <label for="message">Alert message</label>
             <span id="message-count" class="counter">0 / 100</span>
           </div>

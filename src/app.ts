@@ -5,6 +5,7 @@ import {
 } from "./scheduler";
 
 const STORAGE_KEY = "random-timer-settings";
+const MAX_TITLE_LENGTH = 100;
 const MAX_MESSAGE_LENGTH = 100;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -12,6 +13,7 @@ type Settings = {
   dailyCount: string;
   startTime: string;
   endTime: string;
+  title: string;
   message: string;
 };
 
@@ -21,6 +23,7 @@ type ValidationResult =
       dailyCount: number;
       startMinutes: number;
       endMinutes: number;
+      title: string;
       message: string;
       firstError: "";
     }
@@ -29,6 +32,7 @@ type ValidationResult =
       dailyCount: number;
       startMinutes: number | null;
       endMinutes: number | null;
+      title: string;
       message: string;
       firstError: string;
     };
@@ -41,6 +45,7 @@ type ValidationDraft = {
   dailyCount: number;
   startMinutes: number | null;
   endMinutes: number | null;
+  title: string;
   message: string;
   firstError: string;
 };
@@ -78,6 +83,9 @@ const elements = {
   startTime: queryElement("#start-time", HTMLInputElement),
   endTime: queryElement("#end-time", HTMLInputElement),
   timeError: queryElement("#time-error", HTMLParagraphElement),
+  title: queryElement("#title", HTMLInputElement),
+  titleCount: queryElement("#title-count", HTMLSpanElement),
+  titleError: queryElement("#title-error", HTMLParagraphElement),
   message: queryElement("#message", HTMLTextAreaElement),
   messageCount: queryElement("#message-count", HTMLSpanElement),
   messageError: queryElement("#message-error", HTMLParagraphElement),
@@ -96,6 +104,7 @@ const defaultSettings: Settings = {
   dailyCount: "6",
   startTime: "09:00",
   endTime: "18:00",
+  title: "Random alert",
   message: "Take a short break.",
 };
 
@@ -112,6 +121,7 @@ function saveSettings(): void {
     dailyCount: elements.dailyCount.value,
     startTime: elements.startTime.value,
     endTime: elements.endTime.value,
+    title: elements.title.value,
     message: elements.message.value,
   };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
@@ -121,8 +131,8 @@ function countCharacters(text: string): number {
   return Array.from(text).length;
 }
 
-function trimToMaxCharacters(text: string): string {
-  return Array.from(text).slice(0, MAX_MESSAGE_LENGTH).join("");
+function trimToMaxCharacters(text: string, maxLength: number): string {
+  return Array.from(text).slice(0, maxLength).join("");
 }
 
 function timeToMinutes(value: string): number | null {
@@ -253,6 +263,7 @@ function showErrorPopover(popover: HTMLElement, anchor: HTMLElement, message: st
 function clearFieldErrors(): void {
   hideErrorPopover(elements.dailyCountError);
   hideErrorPopover(elements.timeError);
+  hideErrorPopover(elements.titleError);
   hideErrorPopover(elements.messageError);
 }
 
@@ -260,6 +271,7 @@ function updateOpenErrorPopovers(): void {
   [
     [elements.dailyCountError, elements.dailyCount],
     [elements.timeError, elements.endTime],
+    [elements.titleError, elements.title],
     [elements.messageError, elements.message],
   ].forEach(([popover, anchor]) => {
     if (popover.matches(":popover-open")) {
@@ -304,6 +316,7 @@ function validateSettings(): ValidationResult {
   const isValidDailyCount = Number.isInteger(dailyCount) && dailyCount >= 1 && dailyCount <= 20;
   const startMinutes = timeToMinutes(elements.startTime.value);
   const endMinutes = timeToMinutes(elements.endTime.value);
+  const titleLength = countCharacters(elements.title.value);
   const messageLength = countCharacters(elements.message.value);
 
   if (!isValidDailyCount) {
@@ -331,6 +344,16 @@ function validateSettings(): ValidationResult {
     }
   }
 
+  if (titleLength < 1) {
+    const message = "Enter an alert title.";
+    showErrorPopover(elements.titleError, elements.title, message);
+    errors.push(message);
+  } else if (titleLength > MAX_TITLE_LENGTH) {
+    const message = "Use 100 characters or less.";
+    showErrorPopover(elements.titleError, elements.title, message);
+    errors.push(message);
+  }
+
   if (messageLength < 1) {
     const message = "Enter at least 1 character.";
     showErrorPopover(elements.messageError, elements.message, message);
@@ -345,6 +368,7 @@ function validateSettings(): ValidationResult {
     dailyCount,
     startMinutes,
     endMinutes,
+    title: elements.title.value,
     message: elements.message.value,
     firstError: errors[0] || "",
   };
@@ -404,7 +428,7 @@ async function ensureNotificationPermission(): Promise<{ ok: true } | { ok: fals
   return { ok: false, message: "Notifications were not allowed." };
 }
 
-function showReminder(message: string): void {
+function showReminder(title: string, message: string): void {
   if (getNotificationPermissionState() !== "granted") {
     return;
   }
@@ -415,7 +439,7 @@ function showReminder(message: string): void {
     renotify: true,
   };
 
-  new Notification("Random alert", options);
+  new Notification(title, options);
   playNotificationSound();
 }
 
@@ -482,7 +506,7 @@ function scheduleNotifications(): void {
   const scheduledTimes = offsets.map((offset) => new Date(earliest.getTime() + offset));
 
   state.timeoutIds = scheduledTimes.map((time) =>
-    setTimeout(() => showReminder(validation.message), time.getTime() - now.getTime()),
+    setTimeout(() => showReminder(validation.title, validation.message), time.getTime() - now.getTime()),
   );
   setScheduledTimes(scheduledTimes);
 
@@ -514,19 +538,28 @@ function disableNotifications(): void {
   setEnabled(false);
 }
 
-function updateMessageCount(): void {
-  const currentValue = elements.message.value;
-  const trimmedValue = trimToMaxCharacters(currentValue);
+function updateTextFieldCount(
+  field: HTMLInputElement | HTMLTextAreaElement,
+  counter: HTMLSpanElement,
+  maxLength: number,
+): void {
+  const currentValue = field.value;
+  const trimmedValue = trimToMaxCharacters(currentValue, maxLength);
 
   if (trimmedValue !== currentValue) {
-    elements.message.value = trimmedValue;
+    field.value = trimmedValue;
   }
 
-  elements.messageCount.textContent = `${countCharacters(elements.message.value)} / ${MAX_MESSAGE_LENGTH}`;
+  counter.textContent = `${countCharacters(field.value)} / ${maxLength}`;
+}
+
+function updateTextCounts(): void {
+  updateTextFieldCount(elements.title, elements.titleCount, MAX_TITLE_LENGTH);
+  updateTextFieldCount(elements.message, elements.messageCount, MAX_MESSAGE_LENGTH);
 }
 
 function handleSettingsInput(): void {
-  updateMessageCount();
+  updateTextCounts();
   saveSettings();
 
   if (state.enabled) {
@@ -541,8 +574,9 @@ function restoreSettings(): void {
   elements.dailyCount.value = settings.dailyCount;
   elements.startTime.value = settings.startTime;
   elements.endTime.value = settings.endTime;
-  elements.message.value = trimToMaxCharacters(settings.message);
-  updateMessageCount();
+  elements.title.value = trimToMaxCharacters(settings.title, MAX_TITLE_LENGTH);
+  elements.message.value = trimToMaxCharacters(settings.message, MAX_MESSAGE_LENGTH);
+  updateTextCounts();
   validateSettings();
 }
 
@@ -554,7 +588,7 @@ elements.toggle.addEventListener("click", () => {
   }
 });
 
-[elements.dailyCount, elements.startTime, elements.endTime, elements.message].forEach((element) => {
+[elements.dailyCount, elements.startTime, elements.endTime, elements.title, elements.message].forEach((element) => {
   element.addEventListener("input", handleSettingsInput);
   element.addEventListener("change", handleSettingsInput);
 });
